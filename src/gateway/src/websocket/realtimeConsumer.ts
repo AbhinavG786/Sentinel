@@ -6,7 +6,7 @@ const consumer = kafka.consumer({ groupId: "gateway-realtime" });
 export const startRealtimeConsumer = async (io: SocketServer) => {
   await consumer.connect();
 
-  await consumer.subscribe({ topic: "incident.created" });
+  await consumer.subscribe({ topic: "incident.stored" });
   await consumer.subscribe({ topic: "incident.analyzed" });
   await consumer.subscribe({ topic: "alert.created" });
   await consumer.subscribe({ topic: "policy.violation" });
@@ -20,13 +20,14 @@ export const startRealtimeConsumer = async (io: SocketServer) => {
       const event = JSON.parse(message.value.toString());
 
       switch (topic) {
-        case "incident.created":
+        case "incident.stored":
           io.to("incidents").emit("incident:created", {
+            incidentId: event.incidentId,
             tempId: event.tempId,
             traceId: event.traceId,
             source: event.source,
             severity: event.severity,
-            timestamp: event.timestamp,
+            timestamp: event.storedAt,
           });
           console.log(`[WebSocket] Emitted incident:created [trace: ${event.traceId}]`);
           break;

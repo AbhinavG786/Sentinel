@@ -5,7 +5,8 @@ import { rateLimiter } from "../middlewares/rateLimiter";
 
 const router = Router();
 
-router.use(rateLimiter({ windowInSeconds: 60, maxRequests: 10 }));
+router.use("/api/ingest", rateLimiter({ windowInSeconds: 60, maxRequests: 60, keyPrefix: "ratelimit:ingest" }));
+router.use("/api/analyze", rateLimiter({ windowInSeconds: 60, maxRequests: 10, keyPrefix: "ratelimit:analyze" }));
 
 router.use(async (req: Request, res: Response) => {
   try {

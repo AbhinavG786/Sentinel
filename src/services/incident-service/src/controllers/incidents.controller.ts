@@ -2,27 +2,41 @@ import incidentsService from "../helpers/incidents.helpers";
 import { Request, Response } from "express";
 import { Incident } from "../helpers/incidents.helpers";
 import { sendIncidentEvent } from "../kafka/producer";
+import { randomUUID } from "node:crypto";
+import { db, sanitizeLogs } from "@shared/utils";
 
 class IncidentsController {
   createIncident = async (req: Request, res: Response) => {
     const {
       title,
       description,
+      source = "manual",
       severity,
       reported_by,
       assigned_to,
       team_id,
       status,
     } = req.body;
-    if (!title || !description || !severity) {
+    if (
+      typeof title !== "string" || !title.trim() || title.length > 255 ||
+      typeof source !== "string" || !source.trim() || source.length > 255 ||
+      typeof description !== "string" || !description.trim() ||
+      !["low", "medium", "high", "critical"].includes(severity)
+    ) {
       return res
         .status(400)
         .json({ error: "Title, description, and severity are required" });
     }
     try {
+      const traceId = randomUUID();
+      const { sanitizedData } = await sanitizeLogs(db, { message: description }, undefined, traceId);
       const newIncident = await incidentsService.createIncident({
         title,
-        description,
+        source,
+        temp_id: randomUUID(),
+        trace_id: traceId,
+        description: sanitizedData,
+        sanitized_snippet: sanitizedData,
         severity,
         reported_by,
         assigned_to,

@@ -36,102 +36,56 @@ Trace IDs are generated early and propagated on every Kafka event.
 - `incident.analyzed` — produced after AI analysis; consumed by Incident Service
 - `audit.event`, `alert.created`, `policy.violation` — audit/alerting flows
 
-## Getting started (local development)
+## Local stack
 
-Prerequisites:
+Run these commands from the backend repository with Node.js 22 and Docker Compose.
 
-- Node 18+
-- PostgreSQL
-- Kafka + Zookeeper
-- Redis
-- Google Gemini API key (set `GOOGLE_GENAI_API_KEY`)
+1. Copy `.env.example` to `.env`. Use the Compose service names for URLs inside Docker.
 
-You can run services locally (developer mode) or with Docker Compose.
+   ```dotenv
+   DATABASE_URL=postgresql://postgres:postgres@postgres:5432/postgres
+   KAFKA_BROKER=kafka:9092
+   REDIS_URL=redis://redis:6379
+   USER_SERVICE_URL=http://user-service:4000
+   INCIDENT_SERVICE_URL=http://incident-service:4001
+   FIREWALL_SERVICE_URL=http://firewall-service:4002
+   AUDIT_SERVICE_URL=http://audit-service:4003
+   NOTIFICATION_SERVICE_URL=http://notification-service:4004
+   ```
 
-1. Install dependencies
+   Set `JWT_SECRET` to a strong random value shared by the services. Set `GOOGLE_GENAI_API_KEY` for Gemini analysis. Slack and Resend settings are optional.
 
-```bash
-cd d:\\Sentinel
-npm install
+2. Install dependencies, compile shared utilities, and start PostgreSQL.
 
-# Build shared utilities first
-cd packages/shared-utils
-npm install
-npm run build
-```
+   ```powershell
+   npm ci
+   npm run build --workspace=@shared/utils
+   docker compose up -d --wait postgres
+   ```
 
-2. Configure environment
+3. Apply migrations from the host using PostgreSQL's published port, then start the stack.
 
-Copy `.env.example` -> `.env` and set:
+   ```powershell
+   $env:DATABASE_URL = 'postgresql://postgres:postgres@localhost:5433/postgres'
+   npm run migrate:latest
+   Remove-Item Env:DATABASE_URL
+   docker compose up --build
+   ```
 
-- `DATABASE_URL` (Postgres)
-- `JWT_SECRET`
-- `REDIS_URL`
-- `KAFKA_BROKER`
-- `GOOGLE_GENAI_API_KEY`
-- `RESEND_API_KEY` (optional)
-- `EMAIL_FROM` (notification emails)
-- `SLACK_WEBHOOK_URL` (optional)
+4. Follow the frontend README to start the dashboard on port 3001. The gateway serves REST and Socket.IO on port 3000.
 
-3. Run migrations & seeds
+## Ingest a log
 
-```bash
-npx knex migrate:latest --knexfile knexfile.root.ts
-npx knex seed:run --knexfile knexfile.root.ts
-```
-
-4. Start services (examples)
-
-Run all services with Docker Compose (recommended for full infra):
-
-```bash
-docker compose up --build
-```
-
-Or run individual services for development:
-
-```bash
-# API Gateway
-cd src/gateway && npx ts-node src/index.ts
-
-# Firewall Service
-cd src/services/firewall-service && npx ts-node src/server.ts
-
-# Incident Service
-cd src/services/incident-service && npx ts-node src/server.ts
-
-# Audit Service
-cd src/services/audit-service && npx ts-node src/server.ts
-
-# Notification Service
-cd src/services/notification-service && npx ts-node src/server.ts
-```
-
-## Quick smoke test
-
-1. Register a user & obtain JWT
-
-```bash
-curl -X POST http://localhost:3000/users/register \
-	-H "Content-Type: application/json" \
-	-d '{"name":"Test","email":"test@example.com","password":"password123"}'
-```
-
-2. Ingest a log (triggers pipeline)
+Register or sign in to the dashboard and create a project under **Settings → API Keys**. From a server-side integration, send its key in the `X-API-Key` header.
 
 ```bash
 curl -X POST http://localhost:3000/firewall/api/ingest \
-	-H "Content-Type: application/json" \
-	-d '{"logs": {"source":"payment-service","severity":"high","message":"Error: connection refused to DB at 192.168.1.100; user admin@company.com; token=abc123"}}'
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: ${SENTINEL_API_KEY}" \
+  -d '{"logs":{"source":"payment-service","severity":"high","message":"Connection refused at 192.0.2.20","traceId":"request-42"}}'
 ```
 
-Wait a few seconds and then query incidents:
-
-```bash
-curl http://localhost:3000/incidents
-```
-
-You should see a sanitized snippet in the incident and an `ai_summary` field populated after analysis.
+The endpoint acknowledges queueing. The dashboard shows the incident after storage and the analysis after Gemini responds. For the Node SDK, see [packages/sentinel-sdk](packages/sentinel-sdk).
 
 ## Developer notes & important files
 
@@ -140,6 +94,6 @@ You should see a sanitized snippet in the incident and an `ai_summary` field pop
 - Gateway: `src/gateway` — proxy routes and middleware
 - Services: `src/services/*` — each microservice has its own package.json and tsconfig
 - Knex root config: `knexfile.root.ts`
-- Migrations: `src/packages/shared-utils/db/migrations` (see repo tree)
+- Migrations: `packages/shared-utils/src/db/migrations` (see repo tree)
 
 ---

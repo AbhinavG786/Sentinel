@@ -50,6 +50,7 @@ export const startAuditAlertConsumers = async () => {
             await db("policy_logs").insert({
               user_id: null,
               incident_id: null,  // not available yet at firewall stage
+              temp_id: event.tempId,
               policy_id: v.policy?.id || null,
               detected_violation: v.keyword,
               ai_response_snippet: null,

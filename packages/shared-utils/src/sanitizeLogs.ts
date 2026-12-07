@@ -16,10 +16,21 @@ const staticPatterns = [
     replace: "[REDACTED_PASSWORD]",
   },
   {
-    regex: /(?<=token\s*[:=]\s*['"]?)[A-Za-z0-9-_]+(?=['"]?)/gi,
+    regex: /(?<=token['"]?\s*[:=]\s*['"]?)[A-Za-z0-9._~+/-]+=*/gi,
     replace: "[REDACTED_TOKEN]",
   },
 ];
+
+const sensitiveFields: Record<string, string> = {
+  authorization: "[REDACTED_TOKEN]",
+  token: "[REDACTED_TOKEN]",
+  accesstoken: "[REDACTED_TOKEN]",
+  refreshtoken: "[REDACTED_TOKEN]",
+  password: "[REDACTED_PASSWORD]",
+  passwordhash: "[REDACTED_PASSWORD]",
+  apikey: "[REDACTED_API_KEY]",
+  xapikey: "[REDACTED_API_KEY]",
+};
 
 export async function sanitizeLogs(
   db: Knex,
@@ -27,13 +38,18 @@ export async function sanitizeLogs(
   userId?: string,
   traceId?: string
 ) {
-  let sanitized = JSON.parse(JSON.stringify(logs));
-  let dataString = JSON.stringify(sanitized);
-  const triggeredPolicies: any[] = [];
+  let dataString = JSON.stringify(logs, (key, value) => {
+    const field = key.replace(/[_-]/g, "").toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(sensitiveFields, field)) return sensitiveFields[field];
+    if (typeof value !== "string") return value;
 
-  for (const { regex, replace } of staticPatterns) {
-    dataString = dataString.replace(regex, replace);
-  }
+    let text = value.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED_TOKEN]");
+    for (const { regex, replace } of staticPatterns) {
+      text = text.replace(regex, replace);
+    }
+    return text;
+  });
+  const triggeredPolicies: any[] = [];
 
   // STEP 2 — Load active knowledge policies
   const policies = await db("knowledge_policies").select("*");
@@ -44,7 +60,8 @@ export async function sanitizeLogs(
     // Check blocked keywords
     if (policy.blocked_keywords?.length) {
       for (const keyword of policy.blocked_keywords) {
-        const regex = new RegExp(keyword, "gi");
+        if (!keyword) continue;
+        const regex = new RegExp(keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
         if (regex.test(dataString)) {
           matched = true;
           triggeredPolicies.push({

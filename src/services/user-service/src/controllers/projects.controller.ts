@@ -7,11 +7,11 @@ class ProjectsController {
       const { name } = req.body;
       const userId = (req as any).user?.id; // Assuming auth middleware attaches user
 
-      if (!name) {
-        return res.status(400).json({ error: "Project name is required" });
+      if (typeof name !== "string" || !name.trim() || name.trim().length > 255) {
+        return res.status(400).json({ error: "Project name must be between 1 and 255 characters" });
       }
 
-      const project = await projectsService.createProject(name, userId);
+      const project = await projectsService.createProject(name.trim(), userId);
       res.status(201).json(project);
     } catch (error) {
       console.error("Error creating project:", error);

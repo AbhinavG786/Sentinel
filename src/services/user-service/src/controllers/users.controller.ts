@@ -5,7 +5,7 @@ import { generateToken,comparePasswords,hashPassword } from "../utils/auth";
 
 class UserController {
   register = async (req: Request, res: Response) => {
-    const { name, email, password, role } = req.body;
+    const { name, email, password } = req.body;
     if (!name || !email || !password) {
       return res
         .status(400)
@@ -17,7 +17,6 @@ class UserController {
         name,
         email,
         password_hash: hashedPassword,
-        role,
       });
       const token = generateToken({ id: user.id, role: user.role });
       res.status(201).json({ message: "User created successfully", user, token });
@@ -42,7 +41,12 @@ class UserController {
         return res.status(401).json({ error: "Invalid email or password" });
       }
       const token = generateToken({ id: user.id, role: user.role });
-      res.status(200).json({ message: "Login successful", token });
+      const { id, name, role, created_at, updated_at } = user;
+      res.status(200).json({
+        message: "Login successful",
+        token,
+        user: { id, name, email: user.email, role, created_at, updated_at },
+      });
     } catch (error) {
       console.error("Error logging in:", error);
       res.status(500).json({ error: "Internal Server Error" });
@@ -78,11 +82,30 @@ class UserController {
 
   updateUser = async (req: Request, res: Response) => {
     const { id } = req.params;
-    const updates: Partial<User> = req.body;
+    const { name, email, password } = req.body;
     if (!id) {
       return res.status(400).json({ error: "User ID is required" });
     }
     try {
+      const updates: Partial<User> = {};
+      if (name !== undefined) {
+        if (typeof name !== "string" || !name.trim()) {
+          return res.status(400).json({ error: "Name is required" });
+        }
+        updates.name = name.trim();
+      }
+      if (email !== undefined) {
+        if (typeof email !== "string" || !email.trim()) {
+          return res.status(400).json({ error: "Email is required" });
+        }
+        updates.email = email.trim();
+      }
+      if (password !== undefined) {
+        if (typeof password !== "string" || password.length < 8) {
+          return res.status(400).json({ error: "Password must be at least 8 characters" });
+        }
+        updates.password_hash = await hashPassword(password);
+      }
       const updatedUser: User | undefined = await UserService.updateUser(id, updates);
       if (!updatedUser) {
         return res.status(404).json({ error: "User not found" });

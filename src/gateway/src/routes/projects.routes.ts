@@ -7,16 +7,17 @@ const router = Router();
 
 // Proxy all project-related requests to the user service
 router.use(authenticate, async (req: Request, res: Response) => {
+  res.set("Cache-Control", "no-store");
   try {
-    const target = `${SERVICES.users}/projects${req.originalUrl.replace("/projects", "")}`;
+    const target = `${SERVICES.users}/projects${req.url}`;
     const { host, "content-length": _, ...cleanHeaders } = req.headers;
     const response = await axios({
       method: req.method as any,
       url: target,
       data: req.body,
       headers: { ...cleanHeaders },
-      params: req.query,
     });
+    if (response.status === 204) return res.status(204).end();
     res.status(response.status).json(response.data);
   } catch (error: any) {
     console.error("Projects proxy error:", error.message);

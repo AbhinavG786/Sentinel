@@ -1,23 +1,27 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET || "supersecretkey";
-
 export interface AuthRequest extends Request {
   user?: any;
 }
 
-export const authenticate = (req: AuthRequest, res: Response, next: NextFunction) => {
-  const authHeader = req.headers.authorization;
-  if (!authHeader) return res.status(401).json({ message: "No token provided" });
+export function getJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET is required");
+  return secret;
+}
 
-  const token = authHeader.split(" ")[1];
+export const verifyAuthToken = (token: string) => jwt.verify(token, getJwtSecret(), { algorithms: ["HS256"] });
+
+export const authenticate = (req: AuthRequest, res: Response, next: NextFunction) => {
+  const token = req.get("Authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+  if (!token) return res.status(401).json({ message: "No bearer token provided" });
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = verifyAuthToken(token);
     req.user = decoded;
     next();
   } catch (err) {
-    res.status(403).json({ message: "Invalid token" });
+    res.status(401).json({ message: "Invalid or expired token" });
   }
 };
 

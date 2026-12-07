@@ -29,6 +29,7 @@ export const startAIUpdateConsumer = async () => {
         })
         .returning("*");
 
+      if (!updatedIncident) return;
       console.log(` Incident ${incidentId} updated with AI summary`);
 
         //  Emit Audit Event
@@ -85,7 +86,6 @@ export const consumeIncidentCreatedEvent = async () => {
       const event: IncidentCreatedEvent = JSON.parse(message.value!.toString());
       console.log("Received incident created event:", event.tempId);
       const { tempId, traceId, source, severity, sanitizedSnippet } = event;
-      console.log("Sanitized Snippet:", sanitizedSnippet);
       const duplicate = await db("incidents")
         .where({ temp_id: tempId })
         .first();
@@ -107,7 +107,7 @@ export const consumeIncidentCreatedEvent = async () => {
 
       // Backfill incident_id on system_events & alerts created during sanitization
       await db("system_events")
-        .whereRaw("payload::text LIKE ?", [`%${traceId}%`])
+        .whereRaw("payload->>'traceId' = ?", [traceId])
         .update({ processed: true });
 
       const storedEvent: IncidentStoredEvent = {

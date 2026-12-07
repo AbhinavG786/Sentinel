@@ -23,8 +23,7 @@ export const aiAnalyzer = async () => {
       );
 
       try {
-        const analysis: any = await analyzeIncident(incident.sanitizedSnippet);
-        console.log(" AI summary received:", analysis.summary);
+        const analysis = await analyzeIncident(incident.sanitizedSnippet);
 
         const analyzedEvent: IncidentAnalyzedEvent = {
           incidentId: incident.incidentId,

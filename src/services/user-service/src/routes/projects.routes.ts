@@ -6,6 +6,10 @@ const router = Router();
 
 // Secure all project endpoints with user authentication
 router.use(authenticate);
+router.use((_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
 
 router.post("/", projectsController.createProject);
 router.get("/", projectsController.getUserProjects);

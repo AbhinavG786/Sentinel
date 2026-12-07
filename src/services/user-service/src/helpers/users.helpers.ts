@@ -49,7 +49,7 @@ class UserService {
 
   getUserByEmail = async (email: string) => {
     return await db("users")
-      .select("id", "role", "password_hash")
+      .select("id", "name", "email", "role", "created_at", "updated_at", "password_hash")
       .where({ email })
       .first();
   };

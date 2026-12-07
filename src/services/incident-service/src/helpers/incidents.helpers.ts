@@ -2,6 +2,10 @@ import { db } from "@shared/utils";
 
 export interface Incident {
   id?: string;
+  temp_id: string;
+  trace_id: string;
+  source: string;
+  sanitized_snippet: string;
   title: string;
   description: string;
   severity: "low" | "medium" | "high" | "critical";
@@ -95,9 +99,9 @@ class IncidentService {
         data: incidents,
         pagination: {
           total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit),
+          page: safePage,
+          limit: safeLimit,
+          totalPages: Math.ceil(total / safeLimit),
         },
       };
     } catch (error) {

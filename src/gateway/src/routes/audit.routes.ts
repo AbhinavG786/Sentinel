@@ -15,7 +15,6 @@ router.use(authenticate, async (req: Request, res: Response) => {
       url: target,
       data: req.body,
       headers: { ...cleanHeaders },
-      params: req.query,
     });
     res.status(response.status).json(response.data);
   } catch (error: any) {
