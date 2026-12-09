@@ -10,7 +10,9 @@ npm install @abhinavg786/sentinel-sdk@beta
 
 ## Connect to Sentinel
 
-Start a Sentinel backend and apply its database migrations. In the dashboard, open **Settings → API Keys**, create a project, and copy its key. Set `SENTINEL_ENDPOINT` to the gateway URL, such as `http://localhost:3000` for local development, and set `SENTINEL_API_KEY` in the environment of the application server. Use an HTTPS gateway for remote deployments.
+For a self-hosted setup, follow the [backend setup](https://github.com/AbhinavG786/Sentinel#local-stack) to start the gateway, services, and database. Then follow the [separate Sentinel dashboard setup](https://github.com/AbhinavG786/Sentinel-Frontend#local-development). If your team provides a Sentinel deployment, get the dashboard and gateway URLs from its operator.
+
+In the dashboard, open **Settings → API Keys**, create a project, and copy its key. Set `SENTINEL_ENDPOINT` to the gateway URL, such as `http://localhost:3000` for local development, and set `SENTINEL_API_KEY` in the application server's environment. Use the same gateway URL for the SDK and dashboard, and use HTTPS for remote deployments.
 
 ```typescript
 import { Sentinel } from "@abhinavg786/sentinel-sdk";

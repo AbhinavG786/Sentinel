@@ -7,6 +7,16 @@ ingests production logs, sanitizes sensitive data with a prompt firewall, uses a
 (Gemini) for analysis, and routes events through Kafka to microservices for storage,
 audit, and notifications.
 
+## Start here
+
+| Component | What it does | Where to start |
+| --- | --- | --- |
+| Backend | Runs the API gateway, firewall, services, and infrastructure. | [Local backend setup](#local-stack) |
+| Web dashboard | Shows incidents, redaction, analysis, alerts, and project API keys. | [Sentinel-Frontend repository and setup](https://github.com/AbhinavG786/Sentinel-Frontend#local-development) |
+| Node.js SDK | Sends application logs to a Sentinel gateway. | [npm package](https://www.npmjs.com/package/@abhinavg786/sentinel-sdk) and [SDK setup](packages/sentinel-sdk#connect-to-sentinel) |
+
+To self-host Sentinel, start the backend first, then run or deploy the dashboard from its own repository. Configure the dashboard and SDK with the same gateway URL. If your team already provides a Sentinel deployment, ask for its dashboard URL, gateway URL, and a project key.
+
 ---
 
 ## Quick overview
@@ -72,7 +82,14 @@ Run these commands from the backend repository with Node.js 22 and Docker Compos
    docker compose up --build
    ```
 
-4. Follow the frontend README to start the dashboard on port 3001. The gateway serves REST and Socket.IO on port 3000.
+4. In another terminal, clone [Sentinel-Frontend](https://github.com/AbhinavG786/Sentinel-Frontend) and start the dashboard on port 3001. The gateway serves REST and Socket.IO on port 3000.
+
+   ```powershell
+   git clone https://github.com/AbhinavG786/Sentinel-Frontend.git
+   Set-Location Sentinel-Frontend
+   npm ci
+   npm run dev
+   ```
 
 ## Ingest a log
 
