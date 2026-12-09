@@ -1,36 +1,34 @@
-# @sentinel/sdk
+# @abhinavg786/sentinel-sdk
 
-Lightweight SDK to send production error logs to the **Sentinel** AI-powered observability platform. Zero runtime dependencies — uses native `fetch`.
+Send application logs and errors to a [Sentinel](https://github.com/AbhinavG786/Sentinel) gateway. The SDK runs on Node.js 22 or newer and uses native `fetch` with zero runtime dependencies.
 
 ## Installation
 
 ```bash
-npm install @sentinel/sdk
+npm install @abhinavg786/sentinel-sdk@beta
 ```
 
-## Quick Start
+## Connect to Sentinel
+
+Start a Sentinel backend and apply its database migrations. In the dashboard, open **Settings → API Keys**, create a project, and copy its key. Set `SENTINEL_ENDPOINT` to the gateway URL, such as `http://localhost:3000` for local development, and set `SENTINEL_API_KEY` in the environment of the application server. Use an HTTPS gateway for remote deployments.
 
 ```typescript
-import { Sentinel } from "@sentinel/sdk";
+import { Sentinel } from "@abhinavg786/sentinel-sdk";
+
+const endpoint = process.env.SENTINEL_ENDPOINT;
+const apiKey = process.env.SENTINEL_API_KEY;
+if (!endpoint || !apiKey) {
+  throw new Error("Set SENTINEL_ENDPOINT and SENTINEL_API_KEY");
+}
 
 const sentinel = new Sentinel({
-  endpoint: "https://your-sentinel-host.com",
-  apiKey: "your-project-api-key",
+  endpoint,
+  apiKey,
   source: "payment-service",
 });
 
-// Capture an error manually
-try {
-  await chargeUser(userId, amount);
-} catch (error) {
-  sentinel.captureException(error, { severity: "critical" });
-}
-
-// Capture a custom message
-sentinel.captureMessage("User checkout started", {
-  severity: "low",
-  metadata: { userId, cartTotal },
-});
+sentinel.captureMessage("Synthetic Sentinel connection check", { severity: "low" });
+await sentinel.close();
 ```
 
 ## Auto-Capture
@@ -48,12 +46,12 @@ Drop-in Express error handler that captures errors with request context:
 
 ```typescript
 import express from "express";
-import { Sentinel } from "@sentinel/sdk";
+import { Sentinel } from "@abhinavg786/sentinel-sdk";
 
 const app = express();
 const sentinel = new Sentinel({
   endpoint: "https://sentinel.yourcompany.com",
-  apiKey: "sk-your-key",
+  apiKey: process.env.SENTINEL_API_KEY ?? "",
   source: "api-server",
 });
 
@@ -124,12 +122,10 @@ The SDK uses a stable delivery ID for each captured log. A current Sentinel gate
 
 ## How It Works
 
-1. **Capture** — `captureException` / `captureMessage` / auto-capture collects the error
-2. **Buffer** — Logs are batched in memory (configurable interval + max size)
-3. **Send** — Batched logs are POSTed to `POST /firewall/api/ingest` with `X-API-Key` auth
-4. **Sanitize** — Sentinel's firewall strips sensitive data (emails, IPs, tokens, API keys)
-5. **Analyze** — Gemini AI analyzes the sanitized log and returns root cause + resolution
-6. **Dashboard** — View incidents, AI analysis, and alerts on the Sentinel dashboard
+1. Capture logs with `captureException`, `captureMessage`, or auto-capture.
+2. The SDK queues logs in memory and sends each log to `POST /firewall/api/ingest` with the project key.
+3. The gateway forwards the log to the firewall. The firewall applies redaction rules before any Gemini analysis.
+4. Open the dashboard to see incidents, their sanitized logs, analysis, and alerts.
 
 ## License
 
