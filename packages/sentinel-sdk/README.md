@@ -5,7 +5,7 @@ Send application logs and errors to a [Sentinel](https://github.com/AbhinavG786/
 ## Installation
 
 ```bash
-npm install @abhinavg786/sentinel-sdk@beta
+npm install @abhinavg786/sentinel-sdk
 ```
 
 ## Connect to Sentinel
@@ -13,6 +13,8 @@ npm install @abhinavg786/sentinel-sdk@beta
 For a self-hosted setup, follow the [backend setup](https://github.com/AbhinavG786/Sentinel#local-stack) to start the gateway, services, and database. Then follow the [separate Sentinel dashboard setup](https://github.com/AbhinavG786/Sentinel-Frontend#local-development). If your team provides a Sentinel deployment, get the dashboard and gateway URLs from its operator.
 
 In the dashboard, open **Settings → API Keys**, create a project, and copy its key. Set `SENTINEL_ENDPOINT` to the gateway URL, such as `http://localhost:3000` for local development, and set `SENTINEL_API_KEY` in the application server's environment. Use the same gateway URL for the SDK and dashboard, and use HTTPS for remote deployments.
+
+Slack and Resend delivery are optional backend integrations. SDK ingestion and in-dashboard alerts work with those credentials unset.
 
 ```typescript
 import { Sentinel } from "@abhinavg786/sentinel-sdk";
