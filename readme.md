@@ -53,7 +53,7 @@ Run these commands from the backend repository with Node.js 22 and Docker Compos
    NOTIFICATION_SERVICE_URL=http://notification-service:4004
    ```
 
-   Set `JWT_SECRET` to a strong random value shared by the services. Set `GOOGLE_GENAI_API_KEY` for Gemini analysis. Slack and Resend settings are optional.
+   Set `JWT_SECRET` to a strong random value shared by the services. Set `GOOGLE_GENAI_API_KEY` for Gemini analysis. The default model is `gemini-3.5-flash-lite`. Set `GOOGLE_GENAI_MODEL` to use another Gemini model that supports structured output. For optional Slack delivery set `SLACK_WEBHOOK_URL`. For optional email delivery set `RESEND_API_KEY`, `EMAIL_FROM`, and `EMAIL_TO`.
 
 2. Install dependencies, compile shared utilities, and start PostgreSQL.
 
@@ -86,6 +86,8 @@ curl -X POST http://localhost:3000/firewall/api/ingest \
 ```
 
 The endpoint acknowledges queueing. The dashboard shows the incident after storage and the analysis after Gemini responds. For the Node SDK, see [packages/sentinel-sdk](packages/sentinel-sdk).
+
+The SDK sends a UUID in `Idempotency-Key` and reuses it across retries of the same log. Direct HTTP clients can use this header too. The gateway returns HTTP 200 for a matching replay, HTTP 409 for a different payload using the same key within a project, and HTTP 400 for a malformed key. Use a new key for each new log even when the logs share a trace ID.
 
 ## Developer notes & important files
 

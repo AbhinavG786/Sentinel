@@ -4,10 +4,11 @@ class AlertService {
   getAlerts = async (filters: {
     severity?: string;
     acknowledged?: string;
+    incident_id?: string;
     page?: number;
     limit?: number;
   }) => {
-    const { severity, acknowledged, page = 1, limit = 10 } = filters;
+    const { severity, acknowledged, incident_id, page = 1, limit = 10 } = filters;
     const safePage = Math.max(1, Math.floor(Number(page) || 1));
     const safeLimit = Math.max(1, Math.floor(Number(limit) || 10));
     const offset = (safePage - 1) * safeLimit;
@@ -28,6 +29,7 @@ class AlertService {
     if (acknowledged !== undefined) {
       query = query.where("alerts.acknowledged", acknowledged === "true");
     }
+    if (incident_id) query = query.where("alerts.incident_id", incident_id);
 
     const totalQuery = query.clone().clearSelect().clearOrder().count("* as total").first();
     const rowsQuery = query.offset(offset).limit(safeLimit);

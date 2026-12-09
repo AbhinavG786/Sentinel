@@ -14,6 +14,7 @@ export const validateApiKey: RequestHandler = async (req, res, next) => {
       res.status(403).json({ error: "Invalid API key" });
       return;
     }
+    res.locals.projectId = project.id;
     next();
   } catch {
     console.error("API key lookup failed");

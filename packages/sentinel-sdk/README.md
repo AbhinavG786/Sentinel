@@ -65,8 +65,13 @@ app.use(sentinel.expressErrorHandler());
 
 // Graceful shutdown
 process.on("SIGTERM", async () => {
-  await sentinel.close();
-  process.exit(0);
+  try {
+    await sentinel.close();
+    process.exit(0);
+  } catch (error) {
+    console.error("Sentinel delivery failed during shutdown", error);
+    process.exit(1);
+  }
 });
 ```
 
@@ -103,13 +108,19 @@ Hooks into `process.on('uncaughtException')` and `process.on('unhandledRejection
 Returns an Express error-handling middleware `(err, req, res, next)`.
 
 ### `sentinel.flush()`
-Force-sends all buffered logs immediately. Returns a `Promise`.
+Starts sending queued logs or joins the current send. The promise rejects if delivery fails for any log in that flush.
 
 ### `sentinel.close()`
-Flushes pending logs and stops the batcher timer. Call during graceful shutdown.
+Stops accepting logs, removes the SDK's auto-capture listeners, and waits for queued and in-flight sends. The promise rejects if delivery fails in that final flush. Call during graceful shutdown.
 
 ### `sentinel.pendingLogs`
-Number of logs currently waiting in the buffer.
+Number of queued logs plus logs in the current send batch.
+
+## Delivery and retries
+
+Each request times out after five seconds. Network errors and HTTP `408`, `429`, and `5xx` responses get up to three attempts total. The SDK respects `Retry-After` values up to 60 seconds and treats longer waits as delivery failures. Other HTTP errors, including invalid project keys, fail on the first attempt. Automatic flushes report failures through the console, and failed logs leave the queue after their last attempt.
+
+The SDK uses a stable delivery ID for each captured log. A current Sentinel gateway with the ingest-receipts migration applied reuses the accepted result if a response is lost. Separate log calls get separate delivery IDs even when they share a trace ID.
 
 ## How It Works
 

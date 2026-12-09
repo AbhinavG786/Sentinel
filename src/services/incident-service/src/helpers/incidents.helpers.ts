@@ -13,16 +13,19 @@ export interface Incident {
   assigned_to?: string;
   team_id?: string;
   ai_summary?: any;
-  status: "open" | "in_progress" | "resolved";
+  status: "open" | "in_progress" | "resolved" | "closed";
   created_at?: Date;
   updated_at?: Date;
 }
 
 class IncidentService {
-  createIncident = async (incident: Incident) => {
-    const [newIncident] = await db("incidents").insert(incident).returning("*");
+  createIncident = (incident: Incident, actorId?: string) => db.transaction(async (trx) => {
+    const [newIncident] = await trx("incidents").insert(incident).returning("*");
+    await trx("audit_logs").insert({
+      action: "incident_created", entity_type: "incident", entity_id: newIncident.id, user_id: actorId ?? null,
+    });
     return newIncident;
-  };
+  });
 
   fetchAllIncidents = async () => {
     const incidents = await db("incidents")
@@ -36,13 +39,21 @@ class IncidentService {
     return incident;
   };
 
-  updateIncident = async (id: string, updates: Partial<Incident>) => {
-    const [updatedIncident] = await db("incidents")
+  updateIncident = (id: string, updates: Partial<Incident>, actorId?: string) => db.transaction(async (trx) => {
+    const existing = await trx("incidents").select("status").where({ id }).forUpdate().first();
+    if (!existing) return undefined;
+    const [updatedIncident] = await trx("incidents")
       .where({ id })
       .update({ ...updates, updated_at: db.fn.now() })
       .returning("*");
+    const statusChanged = existing.status !== updatedIncident.status;
+    await trx("audit_logs").insert({
+      action: statusChanged ? "status_changed" : "incident_updated",
+      entity_type: "incident", entity_id: id, user_id: actorId ?? null,
+      details: statusChanged ? { from: existing.status, to: updatedIncident.status } : { fields: Object.keys(updates) },
+    });
     return updatedIncident;
-  };
+  });
 
   deleteIncident = async (id: string) => {
     return await db("incidents").where({ id }).del();
@@ -53,6 +64,8 @@ class IncidentService {
     severity?: string;
     reported_by?: string;
     search?: string;
+    start?: Date;
+    end?: Date;
     page?: number;
     limit?: number;
   }) => {
@@ -61,6 +74,8 @@ class IncidentService {
       severity,
       reported_by,
       search,
+      start,
+      end,
       page = 1,
       limit = 10,
     } = filters;
@@ -69,21 +84,27 @@ class IncidentService {
       const safeLimit = Math.max(1, Math.floor(Number(limit) || 10));
       const offset = (safePage - 1) * safeLimit;
       let query = db("incidents");
-      if (status) {
-        query = query.andWhere("status", status);
+      if (typeof status === "string" && status) {
+        query = query.whereIn("status", status.split(","));
       }
-      if (severity) {
-        query = query.andWhere("severity", severity);
+      if (typeof severity === "string" && severity) {
+        query = query.whereIn("severity", severity.split(","));
       }
+      if (start) query = query.where("created_at", ">=", start);
+      if (end) query = query.where("created_at", "<", end);
       if (reported_by) {
         query = query.andWhere("reported_by", reported_by);
       }
-      if (search) {
+      const term = typeof search === "string" ? search.trim() : "";
+      if (term) {
+        const pattern = `%${term.replace(/[\\%_]/g, "\\$&")}%`;
         query = query.andWhere((qb) => {
-          qb.whereILike("title", `%${search}%`).orWhereILike(
-            "description",
-            `%${search}%`
-          );
+          qb.whereILike("title", pattern)
+            .orWhereILike("description", pattern)
+            .orWhereILike("source", pattern)
+            .orWhereILike("trace_id", pattern)
+            .orWhereILike("sanitized_snippet", pattern)
+            .orWhereRaw("id::text ILIKE ?", [pattern]);
         });
       }
 

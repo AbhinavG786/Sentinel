@@ -7,6 +7,7 @@ import auditRouter from "./routes/audit.routes";
 import statsRouter from "./routes/stats.routes";
 import alertsRouter from "./routes/alerts.routes";
 import projectsRouter from "./routes/projects.routes";
+import teamsRouter from "./routes/teams.routes";
 
 const app = express();
 app.use(cors());
@@ -19,6 +20,7 @@ app.get("/health", (req, res) => {
 app.use("/incidents", incidentsRouter);
 app.use("/users", usersRouter);
 app.use("/projects", projectsRouter);
+app.use("/teams", teamsRouter);
 app.use("/firewall", firewallRouter);
 app.use("/stats", statsRouter);
 app.use("/alerts", alertsRouter);

@@ -1,47 +1,43 @@
-import {sanitizeLogs} from "@shared/utils";
-import {db} from "@shared/utils";
-import {v4 as uuidv4} from "uuid";
-import {IncidentCreatedEvent} from "@shared/utils"
-import {producer} from "./kafka"
+import { randomUUID } from "node:crypto";
+import type { TopicMessages } from "kafkajs";
+import { db, sanitizeLogs, type IncidentCreatedEvent } from "@shared/utils";
+import { producer } from "./kafka";
 
-export const produceCreateIncidentEvent = async (log:any) => {
-  const traceId = log.traceId || uuidv4();
-  const tempId = uuidv4();
-  const { sanitizedData, triggeredPolicies } = await sanitizeLogs(db, log, undefined, traceId);
-     const event: IncidentCreatedEvent = {
+export async function prepareIncidentEvent(
+  log: { traceId?: string; source: string; severity: IncidentCreatedEvent["severity"]; payloadRef?: string },
+  tempId: string,
+  database = db,
+) {
+  const traceId = log.traceId || randomUUID();
+  const { sanitizedData, triggeredPolicies } = await sanitizeLogs(database, log, undefined, traceId);
+  const timestamp = new Date().toISOString();
+  const event: IncidentCreatedEvent = {
     tempId,
     traceId,
-    source: log.source || "unknown",
-    severity: log.severity || "medium",
+    source: log.source,
+    severity: log.severity,
     sanitizedSnippet: sanitizedData,
     sanitizedPayloadRef: log.payloadRef,
-    timestamp: new Date().toISOString(),
+    timestamp,
   };
-
-  await producer.send({
-    topic:"incident.created",
-    messages:[{
-        key:event.tempId,
-        value: JSON.stringify(event),
-    }]
-  })
-
-  console.log(`Incident created with tempId: ${event.tempId} for log id: ${log.id}`);
-
-  if (triggeredPolicies.length > 0) {
-  await producer.send({
-    topic: "policy.violation",
-    messages: [{
-      key: event.tempId,
-      value: JSON.stringify({
-        tempId: event.tempId,
-        traceId: event.traceId,
-        violations: triggeredPolicies,
-        timestamp: new Date().toISOString(),
-      }),
-    }],
-  });
+  const topicMessages: TopicMessages[] = [
+    { topic: "incident.created", messages: [{ key: tempId, value: JSON.stringify(event) }] },
+  ];
+  if (triggeredPolicies.length) {
+    topicMessages.push({
+      topic: "policy.violation",
+      messages: [{ key: tempId, value: JSON.stringify({ tempId, traceId, violations: triggeredPolicies, timestamp }) }],
+    });
+  }
+  return topicMessages;
 }
 
-  // await producer.disconnect();
+export async function publishIncidentEvent(topicMessages: TopicMessages[], tempId: string) {
+  await producer.sendBatch({ topicMessages });
+  console.log(`Incident queued [tempId: ${tempId}]`);
+}
+
+export async function produceCreateIncidentEvent(log: Parameters<typeof prepareIncidentEvent>[0]) {
+  const tempId = randomUUID();
+  await publishIncidentEvent(await prepareIncidentEvent(log, tempId), tempId);
 }

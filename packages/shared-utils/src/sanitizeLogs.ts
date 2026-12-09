@@ -12,14 +12,13 @@ const staticPatterns = [
     replace: "[REDACTED_API_KEY]",
   },
   {
-    regex: /(?<=password\s*[:=]\s*['"]?)[^'"\s]+(?=['"]?)/gi,
-    replace: "[REDACTED_PASSWORD]",
-  },
-  {
     regex: /(?<=token['"]?\s*[:=]\s*['"]?)[A-Za-z0-9._~+/-]+=*/gi,
     replace: "[REDACTED_TOKEN]",
   },
 ];
+
+// Consume quoted values in full, including spaces and escaped quotes.
+const inlinePassword = /(?<=password['"]?\s*[:=]\s*)(?:"(?:\\[\s\S]|[^"\\])*(?:"|\\?$)|'(?:\\[\s\S]|[^'\\])*(?:'|\\?$)|[^'"\s]+)/gi;
 
 const sensitiveFields: Record<string, string> = {
   authorization: "[REDACTED_TOKEN]",
@@ -43,7 +42,13 @@ export async function sanitizeLogs(
     if (Object.prototype.hasOwnProperty.call(sensitiveFields, field)) return sensitiveFields[field];
     if (typeof value !== "string") return value;
 
-    let text = value.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED_TOKEN]");
+    let text = value.replace(inlinePassword, (password: string) => {
+      const quote = password[0];
+      return quote === "'" || quote === '"'
+        ? quote + "[REDACTED_PASSWORD]" + quote
+        : "[REDACTED_PASSWORD]";
+    });
+    text = text.replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED_TOKEN]");
     for (const { regex, replace } of staticPatterns) {
       text = text.replace(regex, replace);
     }

@@ -31,15 +31,18 @@ class StatsService {
     const [policyViolationCount] = await db("policy_logs")
       .select(db.raw("COUNT(*) as total_policy_violations"));
 
-    // Last 7 days trend
-    const recentTrend = await db("incidents")
-      .select(
-        db.raw("DATE(created_at) as date"),
-        db.raw("COUNT(*) as count")
-      )
-      .where("created_at", ">=", db.raw("NOW() - INTERVAL '7 days'"))
-      .groupByRaw("DATE(created_at)")
-      .orderBy("date", "asc");
+    const { rows: recentTrend } = await db.raw<{ rows: { date: string; count: string }[] }>(`
+      SELECT to_char(calendar.day, 'YYYY-MM-DD') AS date, count(incidents.id) AS count
+      FROM (
+        SELECT timezone('UTC', now())::date - ago AS day
+        FROM generate_series(0, 6) AS days(ago)
+      ) AS calendar
+      LEFT JOIN incidents ON
+        incidents.created_at >= (calendar.day::timestamp AT TIME ZONE 'UTC') AND
+        incidents.created_at < ((calendar.day + 1)::timestamp AT TIME ZONE 'UTC')
+      GROUP BY calendar.day
+      ORDER BY calendar.day
+    `);
 
     return {
       incidents: {
@@ -48,6 +51,7 @@ class StatsService {
         inProgress: Number(incidentCounts.in_progress_count),
         resolved: Number(incidentCounts.resolved_count),
         closed: Number(incidentCounts.closed_count),
+        dailyDelta: Number(recentTrend[6].count) - Number(recentTrend[5].count),
       },
       severity: {
         critical: Number(incidentCounts.critical_count),
@@ -57,14 +61,14 @@ class StatsService {
       },
       ai: {
         analyzedCount: Number(aiStats.analyzed_count),
-        avgConfidence: aiStats.avg_confidence ? parseFloat(Number(aiStats.avg_confidence).toFixed(3)) : null,
+        avgConfidence: aiStats.avg_confidence == null ? null : Number(Number(aiStats.avg_confidence).toFixed(3)),
       },
       alerts: {
         total: Number(alertCounts.total_alerts),
         unacknowledged: Number(alertCounts.unacknowledged_alerts),
       },
       policyViolations: Number(policyViolationCount.total_policy_violations),
-      recentTrend: recentTrend.map((r: any) => ({
+      recentTrend: recentTrend.map((r) => ({
         date: r.date,
         count: Number(r.count),
       })),

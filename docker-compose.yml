@@ -78,6 +78,7 @@ services:
     environment:
       PORT: 4002
       GOOGLE_GENAI_API_KEY: ${GOOGLE_GENAI_API_KEY}
+      GOOGLE_GENAI_MODEL: ${GOOGLE_GENAI_MODEL:-}
       DATABASE_URL: ${DATABASE_URL}
       KAFKA_BROKER: ${KAFKA_BROKER}
       REDIS_URL: ${REDIS_URL}
@@ -124,6 +125,7 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       KAFKA_BROKER: ${KAFKA_BROKER}
       EMAIL_FROM: ${EMAIL_FROM}
+      EMAIL_TO: ${EMAIL_TO:-}
     depends_on:
       postgres:
         condition: service_healthy

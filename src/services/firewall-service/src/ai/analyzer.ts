@@ -14,9 +14,10 @@ const analyzeIncident = async (incident: string) => {
 
   const apiKey = process.env.GOOGLE_GENAI_API_KEY;
   if (!apiKey) throw new Error("GOOGLE_GENAI_API_KEY is required for analysis");
+  const model = process.env.GOOGLE_GENAI_MODEL?.trim() || "gemini-3.5-flash-lite";
   const ai = new GoogleGenAI({ apiKey });
   const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
+    model,
     contents: incident,
     config: {
       systemInstruction: instructions,

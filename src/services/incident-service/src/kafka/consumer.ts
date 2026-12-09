@@ -86,24 +86,23 @@ export const consumeIncidentCreatedEvent = async () => {
       const event: IncidentCreatedEvent = JSON.parse(message.value!.toString());
       console.log("Received incident created event:", event.tempId);
       const { tempId, traceId, source, severity, sanitizedSnippet } = event;
-      const duplicate = await db("incidents")
-        .where({ temp_id: tempId })
-        .first();
-      if (duplicate) {
-        console.log(
-          `Duplicate incident with tempId ${tempId} detected. Skipping insertion.`
-        );
-        return;
-      }
       const incidentId = uuidv4();
-      await db("incidents").insert({
-        id: incidentId,
-        temp_id: tempId,
-        trace_id: traceId,
-        source,
-        severity,
-        sanitized_snippet: sanitizedSnippet,
+      const inserted = await db.transaction(async (trx) => {
+        const rows = await trx("incidents").insert({
+          id: incidentId,
+          temp_id: tempId,
+          trace_id: traceId,
+          source,
+          severity,
+          sanitized_snippet: sanitizedSnippet,
+        }).onConflict("temp_id").ignore().returning("id");
+        if (!rows.length) return false;
+        await trx("audit_logs").insert({
+          action: "incident_created", entity_type: "incident", entity_id: incidentId, user_id: null,
+        });
+        return true;
       });
+      if (!inserted) return;
 
       // Backfill incident_id on system_events & alerts created during sanitization
       await db("system_events")

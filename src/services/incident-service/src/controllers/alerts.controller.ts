@@ -3,11 +3,12 @@ import alertService from "../helpers/alerts.helpers";
 
 class AlertsController {
   getAlerts = async (req: Request, res: Response) => {
-    const { severity, acknowledged, page, limit } = req.query;
+    const { severity, acknowledged, incident_id, page, limit } = req.query;
     try {
       const result = await alertService.getAlerts({
         severity: severity as string,
         acknowledged: acknowledged as string,
+        incident_id: incident_id as string,
         page: page ? Number(page) : 1,
         limit: limit ? Number(limit) : 10,
       });

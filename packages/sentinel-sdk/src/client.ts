@@ -5,6 +5,7 @@ export class Sentinel {
   private readonly options: Required<SentinelOptions>;
   private readonly batcher: LogBatcher;
   private autoCapturing = false;
+  private closing: Promise<void> | undefined;
 
   constructor(options: SentinelOptions) {
     if (!options.endpoint) throw new Error("Sentinel: endpoint is required");
@@ -15,8 +16,8 @@ export class Sentinel {
       endpoint: options.endpoint.replace(/\/$/, ""), // strip trailing slash
       apiKey: options.apiKey,
       source: options.source,
-      batchInterval: options.batchInterval || 5000,
-      maxBatchSize: options.maxBatchSize || 10,
+      batchInterval: options.batchInterval ?? 5000,
+      maxBatchSize: options.maxBatchSize ?? 10,
       defaultSeverity: options.defaultSeverity || "high",
     };
 
@@ -71,25 +72,28 @@ export class Sentinel {
    * Enable automatic capture of uncaught exceptions and unhandled rejections.
    */
   enableAutoCapture(): void {
-    if (this.autoCapturing) return;
+    if (this.autoCapturing || this.closing) return;
     this.autoCapturing = true;
 
-    process.on("uncaughtException", (error) => {
-      this.captureException(error, { severity: "critical" });
-      // Flush immediately on crash — don't rely on timer
-      this.flush().finally(() => {
-        process.exit(1);
-      });
-    });
+    process.on("uncaughtException", this.captureUncaughtException);
+    process.on("unhandledRejection", this.captureUnhandledRejection);
 
-    process.on("unhandledRejection", (reason) => {
-      const error =
-        reason instanceof Error ? reason : new Error(String(reason));
-      this.captureException(error, { severity: "high" });
-    });
-
-    console.log("[Sentinel] Auto-capture enabled for uncaught exceptions");
+    console.log("[Sentinel] Auto-capture enabled for uncaught exceptions and unhandled rejections");
   }
+
+  private readonly captureUncaughtException = (error: Error) => {
+    this.captureException(error, { severity: "critical" });
+    void this.close().catch((deliveryError: Error) => {
+      console.error("[Sentinel SDK]", deliveryError.message);
+    }).finally(() => {
+      process.exit(1);
+    });
+  };
+
+  private readonly captureUnhandledRejection = (reason: unknown) => {
+    const error = reason instanceof Error ? reason : new Error(String(reason));
+    this.captureException(error, { severity: "high" });
+  };
 
   /**
    * Returns an Express error-handling middleware.
@@ -123,13 +127,20 @@ export class Sentinel {
    * Flush pending logs and stop the batcher.
    * Call this during graceful shutdown.
    */
-  async close(): Promise<void> {
-    await this.batcher.flush();
-    this.batcher.stop();
+  close(): Promise<void> {
+    if (!this.closing) {
+      if (this.autoCapturing) {
+        process.off("uncaughtException", this.captureUncaughtException);
+        process.off("unhandledRejection", this.captureUnhandledRejection);
+        this.autoCapturing = false;
+      }
+      this.closing = this.batcher.close();
+    }
+    return this.closing;
   }
 
   /**
-   * Number of logs waiting to be sent.
+   * Number of queued logs and logs in the current send batch.
    */
   get pendingLogs(): number {
     return this.batcher.pending;

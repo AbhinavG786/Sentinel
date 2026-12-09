@@ -28,7 +28,6 @@ Message: ${alert.message}`;
 
       // Email
       await sendEmail({
-        to: "oncall-team@company.com",
         subject: `ALERT: ${alert.severity} severity`,
         body: `
 Incident ID: ${alert.incident_id}
@@ -36,8 +35,6 @@ Message: ${alert.message}
 Severity: ${alert.severity}
         `,
       });
-
-      console.log("Alert notification sent");
 
       await db("system_events")
         .where({ id: sysEvent.id })
