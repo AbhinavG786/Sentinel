@@ -16,6 +16,8 @@ In the dashboard, open **Settings → API Keys**, create a project, and copy its
 
 Slack and Resend delivery are optional backend integrations. SDK ingestion and in-dashboard alerts work with those credentials unset.
 
+The Sentinel backend selects the analysis provider. Gemini is the default. Self-hosted deployments can opt into [LiteLLM with local Ollama](https://github.com/AbhinavG786/Sentinel#local-analysis-with-litellm-and-ollama). Keep provider credentials in the backend and use the same SDK gateway URL and project key.
+
 ```typescript
 import { Sentinel } from "@abhinavg786/sentinel-sdk";
 
@@ -128,7 +130,7 @@ The SDK uses a stable delivery ID for each captured log. A current Sentinel gate
 
 1. Capture logs with `captureException`, `captureMessage`, or auto-capture.
 2. The SDK queues logs in memory and sends each log to `POST /firewall/api/ingest` with the project key.
-3. The gateway forwards the log to the firewall. The firewall applies redaction rules before any Gemini analysis.
+3. The gateway forwards the log to the firewall. The firewall applies redaction rules before sending incident text to the configured analysis provider.
 4. Open the dashboard to see incidents, their sanitized logs, analysis, and alerts.
 
 ## License
