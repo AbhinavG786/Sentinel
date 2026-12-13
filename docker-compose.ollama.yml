@@ -1,0 +1,34 @@
+services:
+  firewall-service:
+    environment:
+      AI_PROVIDER: litellm
+      LITELLM_BASE_URL: http://litellm:4000/v1
+      LITELLM_MODEL: sentinel-local
+      LITELLM_TIMEOUT_MS: ${LITELLM_TIMEOUT_MS:-180000}
+
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.113.4
+    command: ["--config", "/app/sentinel-litellm.yaml", "--port", "4000"]
+    networks:
+      - app-network
+    ports:
+      - "127.0.0.1:4100:4000"
+    environment:
+      LITELLM_MASTER_KEY: "${LITELLM_API_KEY:?Set LITELLM_API_KEY for the local LiteLLM proxy}"
+      OLLAMA_ROUTE: "ollama_chat/${OLLAMA_MODEL:-qwen2.5:1.5b}"
+    volumes:
+      - ./litellm.ollama.yaml:/app/sentinel-litellm.yaml:ro
+    depends_on:
+      - ollama
+
+  ollama:
+    image: ollama/ollama:latest
+    networks:
+      - app-network
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+    volumes:
+      - ollama-models:/root/.ollama
+
+volumes:
+  ollama-models:

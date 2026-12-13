@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "build": "tsc -b",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "npm run build && node --test test/analyzer.test.cjs"
   },
   "keywords": [],
   "author": "",
